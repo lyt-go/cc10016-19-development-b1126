@@ -12,6 +12,15 @@
         <button class="btn" data-testid="export" type="button" @click="exportRows">
           导出{{ meta.name }}清单
         </button>
+        <button
+          v-if="showRecheckModule"
+          class="btn"
+          data-testid="open-recheck"
+          type="button"
+          @click="showRecheck = !showRecheck"
+        >
+          {{ showRecheck ? '收起复勘交接' : '复勘凭证与交接' }}
+        </button>
       </div>
     </header>
 
@@ -21,6 +30,8 @@
         <strong class="stat-value">{{ item.value }}</strong>
       </article>
     </div>
+
+    <RecheckPanel v-if="showRecheckModule && showRecheck" />
 
     <p class="status-legend">
       <span v-for="item in statusSummary" :key="item.status" class="legend-item">
@@ -73,10 +84,17 @@
     <div v-if="showCreate" class="modal-backdrop" data-testid="create-modal">
       <form class="modal" @submit.prevent="submitCreate">
         <h3>登记{{ meta.entity }}</h3>
-        <label v-for="field in meta.fields" :key="field" class="create-field">
-          <span>{{ field }}</span>
+        <label v-for="field in requiredFields" :key="field" class="create-field">
+          <span>{{ field }}<em v-if="meta.key === 'habitat_survey'" class="field-note">（本地调查填三项即可；跨机构需展开下方凭证字段）</em></span>
           <input v-model="createValues[field]" :data-testid="`create-${field}`" required />
         </label>
+        <details v-if="optionalFields.length" class="optional-fields">
+          <summary>选填字段（跨机构复勘需填项目编号、凭证号等）</summary>
+          <label v-for="field in optionalFields" :key="field" class="create-field">
+            <span>{{ field }}</span>
+            <input v-model="createValues[field]" :data-testid="`create-${field}`" />
+          </label>
+        </details>
         <div class="page-actions">
           <button class="btn" type="button" @click="showCreate = false">取消</button>
           <button class="btn primary" data-testid="submit-create" type="submit" :disabled="creating">
@@ -89,6 +107,7 @@
     <footer class="page-foot">
       <span>共 {{ total }} 条{{ meta.name }}记录</span>
       <span v-if="errorMessage" class="error-text">{{ errorMessage }}</span>
+      <span v-else-if="successMessage" class="success-text" data-testid="success-message">{{ successMessage }}</span>
     </footer>
   </section>
 </template>
@@ -104,17 +123,20 @@ import {
   runAction as applyAction,
 } from '@/api/backend-service'
 import type { EntryRow } from '@/data/types'
+import RecheckPanel from '@/views/RecheckPanel.vue'
 
 const props = defineProps<{ moduleKey: string }>()
 const meta = moduleMeta(props.moduleKey)
 const rows = ref<EntryRow[]>([])
 const total = ref(0)
 const errorMessage = ref('')
+const successMessage = ref('')
 const filters = ref<Record<string, string>>({})
 const filterFields = meta.fields.slice(0, 3)
 const showCreate = ref(false)
 const creating = ref(false)
 const createValues = ref<Record<string, string>>({})
+const showRecheck = ref(false)
 const stats = computed(() => [
   { label: meta.metrics[0], value: total.value },
   { label: meta.metrics[1], value: rows.value.filter((row) => row.status === meta.statuses[1]).length },
@@ -144,6 +166,12 @@ async function exportRows() {
   }
 }
 
+const showRecheckModule = ['habitat_survey', 'cooperation_project'].includes(meta.key)
+const requiredFields = computed(() => meta.requiredFields ?? meta.fields.slice(0, 3))
+const optionalFields = computed(() =>
+  meta.fields.filter((field) => !requiredFields.value.includes(field)),
+)
+
 function openCreate() {
   createValues.value = Object.fromEntries(meta.fields.map((field) => [field, '']))
   errorMessage.value = ''
@@ -153,10 +181,12 @@ function openCreate() {
 async function submitCreate() {
   creating.value = true
   errorMessage.value = ''
+  successMessage.value = ''
   try {
     const result = await createEntry(meta.key, createValues.value)
     if (!result.ok) throw new Error(result.message)
     showCreate.value = false
+    successMessage.value = result.message
     await reload()
   } catch (error) {
     errorMessage.value = error instanceof Error ? error.message : '登记失败'
@@ -167,9 +197,11 @@ async function submitCreate() {
 
 async function runAction(action: string, row: EntryRow) {
   errorMessage.value = ''
+  successMessage.value = ''
   try {
     const result = await applyAction(meta.key, Number(row.id), action)
     if (!result.ok) throw new Error(result.message)
+    successMessage.value = result.message
     await reload()
   } catch (error) {
     errorMessage.value = error instanceof Error ? error.message : '操作失败'

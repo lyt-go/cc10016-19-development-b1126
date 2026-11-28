@@ -69,6 +69,58 @@ npm run dev
 | 数据分析 | `data_analysis` | 分析记录 | 分析主题、数据来源、分析方法 |
 | 年度总结 | `annual_summary` | 总结报告 | 报告年份、覆盖物种、主要发现 |
 
+## 外队复勘授权与交接
+
+合作项目可以给外队（受托调查员）发放「外队复勘凭证」。凭证绑定项目、合作机构、
+调查员和授权区块，跨机构提交栖息地调查报告时必须同时满足：
+
+- 凭证当前有效，未被撤回；
+- 提交记录的项目归属与凭证一致；
+- 区域代码落在凭证授权区块内——同名地点不算同一区块；
+- 提交机构/调查人就是凭证上的受托方。
+
+受理结果决定报告能否进入下一轮复查：完整材料受理通过并取得本轮唯一审阅签认；
+半份材料受理待补件，暂不进入下一轮复查。换班撤权时，原队已上传的在途成果挂到
+补件接办人名下，接办队补齐后取得唯一有效签认。撤权前已签认的报告沿用历史区块
+授权，原队、原凭证和区块出处都保留。
+
+接口：
+
+| 方法 | 路径 | 说明 |
+| --- | --- | --- |
+| GET | `/api/recheck/credentials` | 凭证列表（含撤回状态） |
+| POST | `/api/recheck/credentials` | 发放凭证 |
+| POST | `/api/recheck/credentials/{no}/revoke` | 有效撤权并移交在途成果 |
+| GET | `/api/recheck/regions` | 项目区域代码登记 |
+| POST | `/api/recheck/scope-check` | 只校验授权范围，不写回执 |
+| POST | `/api/recheck/reports` | 外队提交复勘报告 |
+| GET | `/api/recheck/receipts` | 回执列表 |
+| POST | `/api/recheck/receipts/{no}/complete` | 接办队补齐并签认 |
+| GET | `/api/recheck/receipts/{no}/provenance` | 回执出处（撤权后仍可查） |
+| GET | `/api/recheck/rounds` | 按样线核对本轮签认与在途接办人 |
+
+合作项目档案也可以走通用动作接口转发复勘动作：
+`POST /api/cooperation_project/{id}/actions`，请求体为
+`{"action": "发放复勘凭证" | "撤回复勘凭证", "values": {区域代码, 调查人, ...}}`。
+这两个动作需要 `values` 补区块和调查人，所以不出现在工作台的逐行动作按钮里，
+统一由「复勘凭证与交接」面板操作。项目档案的 `项目编号`（种子数据为
+`DEMO-P-01`～`DEMO-P-03`）与授权项目必须一致。
+栖息地调查记录带 `项目编号`、`区域代码`、`外队复勘凭证号` 时按跨机构流程校验；
+不带这些字段的本地调查仍按原流程流转。
+
+工作台上栖息地调查与合作项目两个模块都提供「复勘凭证与交接」面板：发放凭证、
+有效撤权、按样线核对本轮有效签认和补件接办人、由接办队补齐。演示数据已带
+`DEMO-P-01` 北区/南区和 `DEMO-P-02` 北区/南区，其中北区是不同项目下的同名区块，
+用来验证同名地点不会互相放行。
+
+测试：
+
+```bash
+cd backend
+.venv/bin/python tests/test_recheck.py       # 26 项复勘/交接断言
+.venv/bin/python tests/test_cross_module.py  # 原有 21 项跨模块断言
+```
+
 ## 约定
 
 - 全部模块共享`frontend/src/views/WorkbenchView.vue|tsx`和一套资源路由。

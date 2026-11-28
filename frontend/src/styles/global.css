@@ -70,3 +70,20 @@ body { margin: 0; background: #f6f8fb; color: #1f2937; }
 .analysis-chart { display: flex; align-items: flex-end; gap: 8px; height: 160px; padding: 12px 0; }
 .analysis-bar { flex: 1; border-radius: 4px 4px 0 0; background: var(--brand); min-width: 24px; position: relative; transition: height 0.4s; }
 .analysis-bar span { position: absolute; bottom: -20px; left: 50%; transform: translateX(-50%); font-size: 10px; color: var(--muted); white-space: nowrap; }
+
+/* 外队复勘凭证与交接 */
+.recheck-panel { background: #fff; border: 1px solid var(--border); border-radius: 10px; padding: 14px 16px; margin: 12px 0; }
+.recheck-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+.recheck-head h3 { margin: 0 0 4px; font-size: 15px; }
+.recheck-message { margin: 10px 0; padding: 8px 10px; border-radius: 6px; background: #ecfdf3; color: #027a48; font-size: 13px; }
+.recheck-message.error { background: #fef3f2; color: #b42318; }
+.recheck-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; margin: 10px 0; }
+.recheck-card { border: 1px solid var(--border); border-radius: 8px; padding: 12px; background: #fafbfc; margin-bottom: 12px; }
+.recheck-card h4 { margin: 0 0 8px; font-size: 14px; }
+.recheck-form { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end; }
+.recheck-form .create-field { min-width: 150px; flex: 1; }
+.round-result { margin-top: 10px; font-size: 13px; }
+.field-note { color: var(--muted); font-style: normal; font-size: 11px; }
+.optional-fields { border-top: 1px dashed var(--border); padding-top: 8px; margin-top: 4px; }
+.optional-fields summary { cursor: pointer; color: var(--muted); font-size: 12px; margin-bottom: 8px; }
+.success-text { color: #027a48; }

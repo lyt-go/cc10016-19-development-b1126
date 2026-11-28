@@ -6,6 +6,14 @@ from typing import Any
 from app.store import store
 
 
+class ServiceRejected(Exception):
+    """业务前置校验拒绝：路由层据此返回可读的失败结果，而不是静默成功。"""
+
+    def __init__(self, message: str, entry: dict[str, Any] | None = None) -> None:
+        super().__init__(message)
+        self.entry = entry
+
+
 class BaseModuleService:
     MODULE = ""
     ENTITY = ""
@@ -43,6 +51,19 @@ class BaseModuleService:
     def get_entry(self, entry_id: int) -> dict[str, Any] | None:
         return store.find(self.MODULE, entry_id)
 
+    def precheck_create(self, values: dict[str, Any]) -> str | None:
+        """登记前的业务前置校验，默认放行；需要授权的模块在此拦截。"""
+        return None
+
+    def precheck_action(self, entry: dict[str, Any], action: str,
+                        values: dict[str, Any] | None = None) -> str | None:
+        """动作执行前的业务前置校验，默认放行。"""
+        return None
+
+    def normalize_values(self, values: dict[str, Any]) -> dict[str, Any]:
+        """登记字段的规范化（默认原样返回），子类可补默认值。"""
+        return values
+
     def create_entry(self, values: dict[str, Any]) -> tuple[dict[str, Any] | None, list[str]]:
         missing = [
             field for field in self.REQUIRED_FIELDS
@@ -50,6 +71,10 @@ class BaseModuleService:
         ]
         if missing:
             return None, missing
+        values = self.normalize_values(values)
+        guard = self.precheck_create(values)
+        if guard:
+            raise ServiceRejected(guard, entry=None)
         rows = store.rows(self.MODULE)
         entry = {"id": max((int(row.get("id", 0)) for row in rows), default=0) + 1}
         entry.update({field: values.get(field) for field in self.LIST_FIELDS})
@@ -59,13 +84,17 @@ class BaseModuleService:
         rows.append(entry)
         return entry, []
 
-    def run_action(self, entry_id: int, action: str) -> tuple[dict[str, Any] | None, str]:
+    def run_action(self, entry_id: int, action: str, values: dict[str, Any] | None = None
+                   ) -> tuple[dict[str, Any] | None, str]:
         entry = store.find(self.MODULE, entry_id)
         if entry is None:
             return None, f"{self.ENTITY} {entry_id} 不存在或已归档"
         target = self.ACTION_RULES.get(action)
         if target is None:
             return None, f"动作「{action}」不属于{self.MODULE}可执行范围"
+        guard = self.precheck_action(entry, action, values)
+        if guard:
+            raise ServiceRejected(guard, entry=entry)
         entry["status"] = target
         entry["pending"] = target != self.STATUS_ORDER[-1]
         entry["abnormal"] = action in self.NEGATIVE_ACTIONS

@@ -114,3 +114,73 @@ export async function loadDataQuality(): Promise<any> {
   if (!response.ok) throw new Error('数据质量概览读取失败')
   return await response.json()
 }
+
+// 外队复勘授权与交接 API
+export async function listRecheckCredentials(): Promise<any> {
+  const response = await request('/api/recheck/credentials')
+  if (!response.ok) throw new Error('复勘凭证读取失败')
+  return await response.json()
+}
+
+export async function issueRecheckCredential(values: Record<string, string>): Promise<any> {
+  const response = await request('/api/recheck/credentials', {
+    method: 'POST',
+    body: JSON.stringify({ values }),
+  })
+  return await response.json()
+}
+
+export async function revokeRecheckCredential(
+  credentialNo: string,
+  successorCredentialNo?: string,
+  reason = '换班撤权',
+): Promise<any> {
+  const response = await request(`/api/recheck/credentials/${encodeURIComponent(credentialNo)}/revoke`, {
+    method: 'POST',
+    body: JSON.stringify({ successor_credential_no: successorCredentialNo || null, reason }),
+  })
+  return await response.json()
+}
+
+export async function listRecheckRegions(): Promise<any> {
+  const response = await request('/api/recheck/regions')
+  if (!response.ok) throw new Error('复勘区块读取失败')
+  return await response.json()
+}
+
+export async function listRecheckReceipts(): Promise<any> {
+  const response = await request('/api/recheck/receipts')
+  if (!response.ok) throw new Error('复勘回执读取失败')
+  return await response.json()
+}
+
+export async function loadRecheckRound(
+  project: string,
+  regionCode: string,
+  transect: string,
+  round = 1,
+): Promise<any> {
+  const query = new URLSearchParams({
+    project,
+    region_code: regionCode,
+    transect,
+    round: String(round),
+  }).toString()
+  const response = await request(`/api/recheck/rounds?${query}`)
+  if (!response.ok) throw new Error('本轮签认状态读取失败')
+  return await response.json()
+}
+
+export async function loadReceiptProvenance(receiptNo: string): Promise<any> {
+  const response = await request(`/api/recheck/receipts/${encodeURIComponent(receiptNo)}/provenance`)
+  if (!response.ok) throw new Error('回执出处读取失败')
+  return await response.json()
+}
+
+export async function completeRecheckHandover(receiptNo: string, credentialNo: string): Promise<any> {
+  const response = await request(`/api/recheck/receipts/${encodeURIComponent(receiptNo)}/complete`, {
+    method: 'POST',
+    body: JSON.stringify({ credential_no: credentialNo }),
+  })
+  return await response.json()
+}
